@@ -11,6 +11,18 @@ network / devices / smart-home dashboard, so it's kept clean and extensible.
 - **Config via environment variables** — real device MACs/IPs live in your Portainer
   stack env, **never in this repo**.
 
+## Where this is going (fleet management)
+
+netman is **Phase 0** of a self-hosted fleet manager — "our own Intune" / RMM. The
+plan: keep netman as the **controller + web UI**, and add a privileged **C# Windows
+service agent** on each machine that enrolls, streams telemetry (CPU/RAM/net/disk),
+and runs commands (services, app install/uninstall, startup management, CPU affinity
+policy, …) — all over Tailscale, security-first. See:
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — components, comms, security, data model
+- [docs/AGENT.md](docs/AGENT.md) — the C# agent design and why C#
+- [docs/ROADMAP.md](docs/ROADMAP.md) — phased plan
+
 ## Deploy with Portainer (Git repository)
 
 1. In Portainer: **Stacks → Add stack → Repository**.
