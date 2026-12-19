@@ -1,0 +1,19 @@
+services:
+  netman:
+    image: python:3.12-slim
+    container_name: netman
+    # Host networking is REQUIRED: WOL is an L2 broadcast and must reach the real
+    # LAN (a bridged container can't), and host net makes ICMP reachability simple.
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      # These pull from the Portainer stack's Environment variables.
+      # Put the REAL device list in Portainer, never in this repo.
+      PORT: ${PORT:-8099}
+      WOL_BROADCAST: ${WOL_BROADCAST:-192.168.8.255}
+      WOL_PORT: ${WOL_PORT:-9}
+      DEVICES: ${DEVICES:-}
+    volumes:
+      # Portainer clones this repo and mounts the app source read-only.
+      - ./app:/app:ro
+    command: ["python", "/app/app.py"]
