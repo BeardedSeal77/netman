@@ -1,0 +1,4 @@
+# Normalize to LF — this source is bind-mounted into a Linux container.
+* text=auto eol=lf
+*.py text eol=lf
+*.yml text eol=lf
