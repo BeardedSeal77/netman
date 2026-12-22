@@ -1,0 +1,114 @@
+%% netman - core data model (the system of record lives in the core database, not on the bus).
+erDiagram
+    DEVICE ||--o| AGENT : "runs"
+    ENROLLMENT_TOKEN }o--|| DEVICE : "enrolls"
+    AGENT ||--o{ COMMAND : "receives"
+    COMMAND ||--|{ COMMAND_EVENT : "records every transition"
+    COMMAND ||--o| OUTBOX : "published through"
+    ROLLOUT ||--o{ COMMAND : "fans out into"
+    POLICY ||--o{ POLICY_ASSIGNMENT : "assigned through"
+    AGENT ||--o{ POLICY_ASSIGNMENT : "has"
+    POLICY_ASSIGNMENT ||--o{ POLICY_EVENT : "records every transition"
+    AGENT ||--o{ TELEMETRY_SAMPLE : "reports"
+    AGENT ||--o{ INVENTORY_SNAPSHOT : "reports"
+    AGENT ||--o{ AGENT_EVENT : "records every transition"
+
+    DEVICE {
+        uuid id PK
+        text name UK
+        text tailscale_name
+        jsonb wol_targets "MACs + broadcast address"
+        timestamptz created_at
+    }
+    AGENT {
+        uuid id PK
+        uuid device_id FK
+        text state "lifecycle state"
+        text presence "ONLINE or OFFLINE"
+        text agent_version
+        text bus_user "the agent's bus identity"
+        timestamptz last_seen_at
+    }
+    ENROLLMENT_TOKEN {
+        uuid id PK
+        uuid device_id FK
+        text token_hash
+        timestamptz expires_at
+        timestamptz redeemed_at
+    }
+    COMMAND {
+        uuid id PK "also the Nats-Msg-Id"
+        uuid agent_id FK
+        uuid rollout_id FK "null unless part of a rollout"
+        text slice "service, app, startup, policy"
+        text type "service.restart"
+        jsonb payload
+        text state "command state"
+        int contract_version
+        text issued_by
+        timestamptz deadline
+        jsonb result
+        timestamptz created_at
+    }
+    COMMAND_EVENT {
+        bigint id PK
+        uuid command_id FK
+        text from_state
+        text to_state
+        text cause "owner, agent, timer, advisory"
+        jsonb detail
+        timestamptz at
+    }
+    OUTBOX {
+        bigint id PK
+        uuid command_id FK
+        text subject
+        jsonb envelope
+        timestamptz published_at "null until PubAck"
+    }
+    ROLLOUT {
+        uuid id PK
+        text state "saga state"
+        jsonb plan "targets, waves, threshold"
+        timestamptz created_at
+    }
+    POLICY {
+        uuid id PK
+        text kind "cpu_affinity, service_state"
+        jsonb desired_state
+        int version
+    }
+    POLICY_ASSIGNMENT {
+        uuid id PK
+        uuid policy_id FK
+        uuid agent_id FK
+        text state "policy state"
+        timestamptz suspended_until
+    }
+    POLICY_EVENT {
+        bigint id PK
+        uuid assignment_id FK
+        text from_state
+        text to_state
+        jsonb detail
+        timestamptz at
+    }
+    AGENT_EVENT {
+        bigint id PK
+        uuid agent_id FK
+        text from_state
+        text to_state
+        text cause
+        timestamptz at
+    }
+    TELEMETRY_SAMPLE {
+        uuid agent_id FK
+        timestamptz at
+        jsonb metrics "cpu, ram, net, disk"
+    }
+    INVENTORY_SNAPSHOT {
+        uuid agent_id FK
+        text kind "os, apps, services, startup"
+        jsonb data
+        timestamptz at
+    }

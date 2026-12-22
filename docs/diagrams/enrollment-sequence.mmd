@@ -1,0 +1,28 @@
+%% netman - enrolling a new machine.
+%% The bootstrap credential can do exactly one thing: send an enrollment request.
+sequenceDiagram
+    autonumber
+    actor Owner
+    participant Core as netman core
+    participant DB as core database
+    participant Bus as NATS JetStream
+    participant Agent as netman-agent
+
+    Owner->>Core: Create enrollment token (device, TTL)
+    Core->>DB: Store token hash, TTL, single-use flag
+    Core-->>Owner: Token, shown once
+    Owner->>Agent: Install the service with the token
+    Agent->>Agent: Generate a key pair, keep the private key local
+    Agent->>Bus: Connect with the bootstrap credential
+    Agent->>Bus: Request on fleet.enroll (token, machine facts, public key)
+    Bus->>Core: Deliver the request
+    Core->>DB: Validate and burn the token, create the agent row
+    Core->>Core: Issue a bus credential scoped to this agent's subjects
+    Core->>Bus: Create the agent's durable consumer on the CMD stream
+    Core-->>Agent: Reply (agent id, credential, consumer name)
+    Agent->>Agent: Store the credential, DPAPI machine scope, SYSTEM-only ACL
+    Agent->>Bus: Reconnect as the agent user
+    Agent->>Bus: Put presence key, publish first inventory snapshot
+    Bus->>Core: Presence + inventory
+    Core->>DB: Agent ENROLLED and ONLINE
+    Core-->>Owner: New device card appears

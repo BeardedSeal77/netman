@@ -1,0 +1,25 @@
+%% netman - the Rollout saga (Phase 4): one fleet-wide action fanned out in waves.
+%% A rollout never talks to agents itself. It creates child Commands and watches their terminal states.
+stateDiagram-v2
+    [*] --> PLANNED: owner defines targets, waves and a failure threshold
+    PLANNED --> RUNNING: owner starts it
+
+    state RUNNING {
+        [*] --> WAVE_ACTIVE
+        WAVE_ACTIVE --> WAVE_DONE: every child command is terminal
+        WAVE_DONE --> WAVE_ACTIVE: next wave, failures under the threshold
+    }
+
+    RUNNING --> PAUSED: failure threshold hit, or owner pauses
+    PAUSED --> RUNNING: owner resumes
+    RUNNING --> COMPLETED: last wave done
+    RUNNING --> ABORTED: owner aborts
+    PAUSED --> ABORTED: owner aborts
+
+    COMPLETED --> [*]
+    ABORTED --> [*]
+
+    note right of ABORTED
+        Aborting cancels the children that are still
+        PENDING or DISPATCHED. Running ones finish.
+    end note

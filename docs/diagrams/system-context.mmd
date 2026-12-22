@@ -1,0 +1,26 @@
+%% netman - system context: who talks to what, and in which direction.
+%% Every agent connection is OUTBOUND to the bus. Nothing connects into a managed machine.
+flowchart LR
+    owner(["Owner<br/>browser, over Tailscale"])
+
+    subgraph nas["TrueNAS host - always on"]
+        direction TB
+        core["netman core<br/>portal + API + state machines<br/>(Python)"]
+        db[("core database<br/>system of record")]
+        bus{{"the bus<br/>NATS JetStream"}}
+        core --- db
+        core <-->|"commands out, results in"| bus
+    end
+
+    subgraph desktop["Windows desktop"]
+        a1["netman-agent<br/>C# Windows service<br/>runs as SYSTEM"]
+    end
+
+    subgraph others["Other machines (later)"]
+        a2["netman-agent<br/>(Windows or Linux)"]
+    end
+
+    owner -->|"HTTPS (Tailscale only)"| core
+    a1 -->|"outbound TCP + TLS<br/>over Tailscale"| bus
+    a2 -->|"outbound TCP + TLS<br/>over Tailscale"| bus
+    core -.->|"Wake-on-LAN magic packet<br/>LAN broadcast, no agent needed"| desktop

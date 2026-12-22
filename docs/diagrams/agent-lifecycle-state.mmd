@@ -1,0 +1,30 @@
+%% netman - the Agent lifecycle state machine (owned and persisted by the core).
+%% Presence (ONLINE / OFFLINE) is a sub-state of ENROLLED, driven by the presence KV key.
+stateDiagram-v2
+    [*] --> TOKEN_ISSUED: owner creates an enrollment token
+    TOKEN_ISSUED --> EXPIRED: TTL passes unused
+    TOKEN_ISSUED --> ENROLLED: agent redeems the token
+
+    state ENROLLED {
+        [*] --> ONLINE
+        ONLINE --> OFFLINE: presence key expires
+        OFFLINE --> ONLINE: agent heartbeats again
+    }
+
+    ENROLLED --> DISABLED: kill switch, credential suspended
+    DISABLED --> ENROLLED: owner re-enables
+    ENROLLED --> REVOKED: owner revokes
+    DISABLED --> REVOKED: owner revokes
+
+    REVOKED --> [*]
+    EXPIRED --> [*]
+
+    note right of DISABLED
+        Reversible. The agent's bus user is denied
+        and the agent stops acting on commands.
+    end note
+
+    note right of REVOKED
+        Final. The credential is deleted.
+        The machine must enroll again with a new token.
+    end note

@@ -1,0 +1,43 @@
+%% netman - vertical slices over horizontal infrastructure.
+%% A slice owns one capability from the UI to the agent handler. Adding a capability adds a slice; the engine does not change.
+flowchart TB
+    subgraph slices["Vertical slices - one per capability"]
+        direction LR
+
+        subgraph tel["Telemetry"]
+            direction TB
+            tel1["UI: live charts"] --> tel2["API: queries"] --> tel3["Slice service"] --> tel4["Messages: tel.*"] --> tel5["Agent: collectors"]
+        end
+
+        subgraph svc["Service control"]
+            direction TB
+            svc1["UI: services tab"] --> svc2["API: start, stop"] --> svc3["Slice service"] --> svc4["Messages: cmd.service"] --> svc5["Agent: ServiceHandler"]
+        end
+
+        subgraph aff["CPU affinity policy"]
+            direction TB
+            aff1["UI: policy editor"] --> aff2["API: assign, suspend"] --> aff3["Slice service"] --> aff4["Messages: cmd.policy"] --> aff5["Agent: AffinityEnforcer"]
+        end
+
+        subgraph app["App management"]
+            direction TB
+            app1["UI: installed apps"] --> app2["API: install, remove"] --> app3["Slice service"] --> app4["Messages: cmd.app"] --> app5["Agent: WingetHandler"]
+        end
+
+        subgraph stu["Startup management"]
+            direction TB
+            stu1["UI: autoruns view"] --> stu2["API: enable, disable"] --> stu3["Slice service"] --> stu4["Messages: cmd.startup"] --> stu5["Agent: StartupHandler"]
+        end
+    end
+
+    subgraph infra["Horizontal infrastructure - shared, never capability-specific"]
+        direction LR
+        i1["State machine engine<br/>+ persistence"]
+        i2["Bus client<br/>+ transactional outbox"]
+        i3["Identity, enrollment<br/>+ permissions"]
+        i4["Audit log"]
+        i5["Timers<br/>+ scheduler"]
+        i6["Wake-on-LAN"]
+    end
+
+    slices --> infra

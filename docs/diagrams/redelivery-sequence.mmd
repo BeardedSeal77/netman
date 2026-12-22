@@ -1,0 +1,24 @@
+%% netman - why handlers must be idempotent: the crash window and how it is closed.
+%% Delivery is at-least-once. The dedup store turns a redelivery into a replay of the stored result.
+sequenceDiagram
+    autonumber
+    participant Bus as NATS JetStream
+    participant Agent as netman-agent
+    participant Store as agent dedup store
+    participant Core as netman core
+
+    Bus-->>Agent: Command C (delivery 1)
+    Agent->>Store: C seen? no, mark STARTED
+    Agent->>Agent: Do the work
+    Agent->>Store: Mark C DONE, keep the RESULT
+    Note over Agent: Crash here, before the RESULT or the ack is sent
+
+    Note over Bus: ack_wait passes, no ack
+    Bus-->>Agent: Command C (delivery 2)
+    Agent->>Store: C seen? yes, DONE
+    Agent->>Bus: Re-publish the stored RESULT
+    Agent->>Bus: Ack C
+    Bus->>Core: RESULT for C
+    Core->>Core: Apply it once (transitions are idempotent by command id)
+
+    Note over Agent,Store: Crash while STARTED (work half done)?<br/>The handler re-checks the real state first:<br/>is the service already running, the app already installed?

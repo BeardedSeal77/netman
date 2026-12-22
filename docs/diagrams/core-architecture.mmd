@@ -1,0 +1,48 @@
+%% netman core - ports and adapters. Dependencies point inward; the domain has no I/O.
+flowchart TB
+    subgraph adapters_in["Driving adapters"]
+        direction LR
+        web["Web UI + HTTP API"]
+        busin["Bus consumers<br/>results, telemetry, inventory,<br/>presence watch, advisories"]
+        timers["Timer wheel<br/>deadlines, schedules"]
+    end
+
+    subgraph app["Application layer - one module per slice"]
+        direction LR
+        s1["telemetry"]
+        s2["service_control"]
+        s3["cpu_policy"]
+        s4["app_mgmt"]
+        s5["startup_mgmt"]
+        s6["enrollment"]
+        s7["wol"]
+    end
+
+    subgraph domain["Domain - pure"]
+        direction LR
+        sm["State machine engine<br/>definitions + transition rules"]
+        ent["Entities<br/>Device, Agent, Command,<br/>Policy, Rollout"]
+        contract["Wire contract<br/>envelopes + schemas"]
+    end
+
+    subgraph ports["Ports (interfaces)"]
+        direction LR
+        p1["CommandStore"]
+        p2["Outbox"]
+        p3["BusPublisher"]
+        p4["CredentialIssuer"]
+        p5["Clock"]
+        p6["AuditLog"]
+    end
+
+    subgraph adapters_out["Driven adapters"]
+        direction LR
+        pg[("Postgres")]
+        nats["nats-py client"]
+        wolsock["UDP broadcast socket"]
+    end
+
+    adapters_in --> app
+    app --> domain
+    app --> ports
+    ports --> adapters_out

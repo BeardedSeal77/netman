@@ -1,0 +1,23 @@
+%% netman - the Policy assignment state machine (one per policy x agent).
+%% The agent enforces the desired state continuously on its own; the core tracks whether it conforms.
+stateDiagram-v2
+    [*] --> ASSIGNED: policy assigned to an agent
+    ASSIGNED --> APPLYING: policy.apply command dispatched
+    APPLYING --> CONFORMING: agent reports ENFORCED
+    APPLYING --> ERROR: apply command failed
+
+    CONFORMING --> DRIFTED: agent reports drift it could not correct
+    DRIFTED --> APPLYING: core re-applies
+    ERROR --> APPLYING: retry, by owner or backoff timer
+
+    CONFORMING --> SUSPENDED: owner lifts the policy for a while
+    SUSPENDED --> APPLYING: owner resumes, or the suspension expires
+
+    CONFORMING --> REMOVING: policy unassigned
+    SUSPENDED --> REMOVING: policy unassigned
+    REMOVING --> [*]: agent confirms it reverted
+
+    note right of SUSPENDED
+        Example: free all CPU cores for a 48 hour simulation,
+        then return the WSL VM to the E-cores automatically.
+    end note

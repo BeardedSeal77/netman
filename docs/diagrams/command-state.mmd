@@ -1,0 +1,36 @@
+%% netman - the Command state machine (owned and persisted by the core).
+%% Every arrow is a transition the core records as a command_event row.
+%% Terminal states: SUCCEEDED, FAILED, REJECTED, TIMED_OUT, CANCELLED.
+stateDiagram-v2
+    [*] --> PENDING: owner, policy or rollout issues it
+    PENDING --> DISPATCHED: outbox relay published it and got the PubAck
+    PENDING --> CANCELLED: owner cancels before publish
+
+    DISPATCHED --> RUNNING: agent publishes ACCEPTED
+    DISPATCHED --> REJECTED: agent refuses it
+    DISPATCHED --> CANCELLED: owner cancels and the message is deleted from the stream
+    DISPATCHED --> TIMED_OUT: deadline passes, never accepted
+    DISPATCHED --> FAILED: max-deliveries advisory, undeliverable
+
+    RUNNING --> RUNNING: PROGRESS event or in-progress ack
+    RUNNING --> SUCCEEDED: RESULT ok
+    RUNNING --> FAILED: RESULT error
+    RUNNING --> CANCELLED: agent confirms the cancel
+    RUNNING --> TIMED_OUT: deadline passes, no RESULT
+
+    SUCCEEDED --> [*]
+    FAILED --> [*]
+    REJECTED --> [*]
+    TIMED_OUT --> [*]
+    CANCELLED --> [*]
+
+    note right of DISPATCHED
+        The message is durable in the CMD stream.
+        An offline agent picks it up when it reconnects,
+        unless the deadline passes first.
+    end note
+
+    note right of RUNNING
+        Long jobs (a winget install) send in-progress
+        acks so JetStream does not redeliver them.
+    end note

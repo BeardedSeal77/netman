@@ -1,0 +1,29 @@
+%% netman - deployment: where each piece runs.
+%% Ports and hostnames are placeholders; real values live in the deploy environment, never in this repo.
+flowchart TB
+    subgraph tailnet["Tailscale tailnet - the only network netman listens on"]
+        direction TB
+
+        subgraph nas["TrueNAS host (Docker, deployed from this repo)"]
+            direction TB
+            phase0["netman (Phase 0)<br/>WOL / device dashboard<br/>stdlib Python, host network"]
+            core["netman-core<br/>portal + API + engine"]
+            nats["nats<br/>JetStream enabled<br/>client port bound to the Tailscale IP"]
+            pg[("postgres<br/>core database")]
+            jsdata[("dataset: JetStream storage")]
+            pgdata[("dataset: database storage")]
+            core --> pg
+            core --> nats
+            nats --- jsdata
+            pg --- pgdata
+        end
+
+        subgraph win["Each Windows machine"]
+            svc["netman-agent.exe<br/>single self-contained file<br/>Windows service, Automatic, SCM recovery"]
+            pd[("C:\ProgramData\netman-agent<br/>config, protected credential,<br/>dedup store, logs")]
+            svc --- pd
+        end
+    end
+
+    svc -->|"outbound connection"| nats
+    phase0 -.->|"folded into netman-core<br/>in Phase 1"| core

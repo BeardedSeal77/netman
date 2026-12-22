@@ -13,15 +13,24 @@ network / devices / smart-home dashboard, so it's kept clean and extensible.
 
 ## Where this is going (fleet management)
 
-netman is **Phase 0** of a self-hosted fleet manager — "our own Intune" / RMM. The
-plan: keep netman as the **controller + web UI**, and add a privileged **C# Windows
-service agent** on each machine that enrolls, streams telemetry (CPU/RAM/net/disk),
-and runs commands (services, app install/uninstall, startup management, CPU affinity
-policy, …) — all over Tailscale, security-first. See:
+netman is **Phase 0** of a self-hosted fleet manager — "our own Intune" / RMM, for a
+small set of personally owned machines, all over Tailscale and security-first:
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — components, comms, security, data model
-- [docs/AGENT.md](docs/AGENT.md) — the C# agent design and why C#
-- [docs/ROADMAP.md](docs/ROADMAP.md) — phased plan
+- **netman core** (Python): the portal, the API and a durable state-machine engine
+  that owns all state. Capabilities are built as vertical slices.
+- **The bus** (NATS JetStream): durable messaging between core and agents, with
+  per-agent consumers, acks and redelivery.
+- **netman-agent** (C# Windows service): connects outbound, runs typed commands
+  (services, apps, startup items), enforces policies such as CPU affinity, and
+  reports telemetry and inventory.
+
+Start at [docs/README.md](docs/README.md). Highlights:
+
+- [docs/architecture/overview.md](docs/architecture/overview.md) — the whole system on one page
+- [docs/architecture/state-machines.md](docs/architecture/state-machines.md) — the engine
+- [docs/architecture/messaging.md](docs/architecture/messaging.md) — the bus and the wire contract
+- [docs/roadmap.md](docs/roadmap.md) — phased plan
+- [docs/questions.md](docs/questions.md) — open decisions
 
 ## Deploy with Portainer (Git repository)
 
@@ -32,9 +41,9 @@ policy, …) — all over Tailscale, security-first. See:
    | Name | Example value |
    |---|---|
    | `PORT` | `8099` |
-   | `WOL_BROADCAST` | `192.168.8.255` (your subnet's broadcast) |
+   | `WOL_BROADCAST` | `192.168.1.255` (your subnet's broadcast) |
    | `WOL_PORT` | `9` |
-   | `DEVICES` | `ED-Desktop\|D8:43:AE:1B:68:54\|192.168.8.102;ed-server\|D8:CB:8A:1D:14:2E\|192.168.8.101` |
+   | `DEVICES` | `My-PC\|AA:BB:CC:DD:EE:FF\|192.168.1.50;My-Server\|11:22:33:44:55:66\|192.168.1.10` |
 
 4. **Deploy the stack.** Open `http://<host-ip>:8099`.
 

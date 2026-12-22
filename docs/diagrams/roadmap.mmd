@@ -1,0 +1,16 @@
+%% netman - roadmap. Feature driven: ordered goals, no dates.
+flowchart LR
+    p0["Phase 0 - done<br/>WOL / device dashboard"]
+    p05["Phase 0.5<br/>Bus spike<br/>prove JetStream ack, nak,<br/>in-progress, redelivery"]
+    p1["Phase 1<br/>Core + agent skeleton<br/>enroll, presence,<br/>telemetry, inventory"]
+    p2["Phase 2<br/>Commands<br/>service control,<br/>CPU affinity policy, WOL in core"]
+    p3["Phase 3<br/>App + startup management<br/>winget, autoruns subset,<br/>process + network views"]
+    p4["Phase 4<br/>Fleet<br/>rollout saga, schedules,<br/>alerts, agent self-update"]
+
+    p0 --> p05 --> p1 --> p2 --> p3 --> p4
+
+    sec["Every phase: security<br/>Tailscale only, scoped bus users,<br/>audit, kill switch"]
+    sec -.- p1
+    sec -.- p2
+    sec -.- p3
+    sec -.- p4

@@ -1,0 +1,33 @@
+%% netman - one command, end to end (happy path).
+%% Two kinds of feedback: the transport ack (JetStream) and the business RESULT (a message).
+sequenceDiagram
+    autonumber
+    actor Owner
+    participant Core as netman core
+    participant DB as core database
+    participant Bus as NATS JetStream
+    participant Agent as netman-agent
+
+    Owner->>Core: Restart service X on the desktop
+    Core->>DB: Insert command PENDING + outbox row, one transaction
+    Core->>Bus: Publish fleet.cmd.AGENT.service, Nats-Msg-Id = command id
+    Bus-->>Core: PubAck (stored in CMD)
+    Core->>DB: PENDING to DISPATCHED
+    Agent->>Bus: Fetch next from its durable consumer
+    Bus-->>Agent: The command
+    Agent->>Agent: Check the dedup store for this command id
+    Agent->>Bus: Publish ACCEPTED on fleet.res.AGENT
+    Bus->>Core: ACCEPTED
+    Core->>DB: DISPATCHED to RUNNING
+
+    loop While the work runs
+        Agent->>Bus: In-progress ack (resets ack_wait)
+        Agent->>Bus: PROGRESS event (optional)
+    end
+
+    Agent->>Agent: Record the result in the dedup store
+    Agent->>Bus: Publish RESULT and wait for its PubAck
+    Agent->>Bus: Ack the command, double ack
+    Bus->>Core: RESULT
+    Core->>DB: RUNNING to SUCCEEDED, plus command_event
+    Core-->>Owner: Live update on the device card

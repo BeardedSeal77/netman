@@ -1,0 +1,32 @@
+%% netman-agent - inside the C# Windows service.
+flowchart TB
+    scm["Windows Service Control Manager"] --> host["Generic Host<br/>BackgroundService"]
+
+    subgraph agent["netman-agent.exe (runs as SYSTEM)"]
+        direction TB
+        host --> conn["Connection manager<br/>NATS.Net, TLS, reconnect with backoff"]
+        conn --> disp["Command dispatcher<br/>fetch, validate envelope, route by type"]
+        conn --> ctl["Control listener<br/>cancel, kill switch"]
+        conn --> pub["Publisher<br/>results, telemetry, inventory, presence"]
+
+        disp --> dedup[("Dedup store<br/>command id: STARTED or DONE + result")]
+        disp --> handlers
+
+        subgraph handlers["Capability handlers - one per slice"]
+            direction LR
+            h1["ServiceHandler"]
+            h2["WingetHandler"]
+            h3["StartupHandler"]
+            h4["PolicyHandler"]
+        end
+
+        h4 --> enf["Policy enforcers<br/>continuous local loops<br/>e.g. AffinityEnforcer on WSL VM start"]
+        coll["Telemetry collectors<br/>perf counters, WMI"] --> pub
+        inv["Inventory scanner"] --> pub
+        enf --> pub
+        handlers --> pub
+        ctl --> disp
+    end
+
+    pd[("C:\ProgramData\netman-agent<br/>config, DPAPI credential, dedup store, logs")]
+    agent --- pd

@@ -1,0 +1,32 @@
+%% netman - streams, subjects, consumers and KV buckets on the bus.
+%% AGENT stands for one agent's id. Each agent may only touch its own subjects.
+flowchart LR
+    core["netman core"]
+    agent["netman-agent AGENT"]
+
+    subgraph js["NATS JetStream"]
+        direction TB
+        CMD[("stream CMD<br/>fleet.cmd.*.><br/>work-queue retention")]
+        CTL[("stream CTL<br/>fleet.ctl.*<br/>cancel, kill switch")]
+        RES[("stream RESULTS<br/>fleet.res.*<br/>limits, 30 days")]
+        TEL[("stream TELEMETRY<br/>fleet.tel.*.><br/>limits, 7 days")]
+        INV[("stream INVENTORY<br/>fleet.inv.*.><br/>last value per subject")]
+        PRES[("KV bucket presence<br/>key AGENT, short TTL")]
+        ENR(["fleet.enroll<br/>request / reply, no stream"])
+    end
+
+    core -->|"publish via outbox"| CMD
+    core -->|"publish"| CTL
+    CMD -->|"durable pull consumer agent_AGENT<br/>filter fleet.cmd.AGENT.>"| agent
+    CTL -->|"durable consumer ctl_AGENT"| agent
+    agent -->|"ACCEPTED, PROGRESS, RESULT,<br/>ENFORCED, DRIFT"| RES
+    agent -->|"samples"| TEL
+    agent -->|"snapshots"| INV
+    agent -->|"put every 15 s"| PRES
+    agent -.->|"once, bootstrap credential"| ENR
+
+    RES -->|"durable consumer core_results"| core
+    TEL -->|"durable consumer core_telemetry"| core
+    INV -->|"durable consumer core_inventory"| core
+    PRES -->|"KV watch"| core
+    ENR -.->|"service responder"| core
